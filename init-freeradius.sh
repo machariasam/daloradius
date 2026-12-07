@@ -49,6 +49,19 @@ function create_mysql_defaults_file {
 	} > "$MYSQL_DEFAULTS_FILE"
 }
 
+function escape_freeradius_string {
+	local value="$1"
+
+	# FreeRADIUS quoted configuration strings cannot contain literal newlines.
+	if [[ "$value" == *$'\n'* || "$value" == *$'\r'* ]]; then
+		return 1
+	fi
+
+	value=${value//\\/\\\\}
+	value=${value//\"/\\\"}
+	printf '%s' "$value"
+}
+
 function escape_sed_replacement {
 	printf '%s' "$1" | sed -e 's/[\/&|\\]/\\&/g'
 }
@@ -89,7 +102,13 @@ function tables_exist {
 function sql_config_set {
 	local key="$1"
 	local value
-	value=$(escape_sed_replacement "$2")
+
+	if ! value=$(escape_freeradius_string "$2"); then
+		echo "Value for FreeRADIUS SQL setting '$key' contains unsupported newline characters." >&2
+		return 1
+	fi
+
+	value=$(escape_sed_replacement "$value")
 	sed -i "s|^#\s*$key = .*|$key = \"$value\"|" "$RADIUS_PATH/mods-available/sql"
 }
 
