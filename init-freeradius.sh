@@ -50,16 +50,19 @@ function create_mysql_defaults_file {
 }
 
 function escape_freeradius_string {
-	local value="$1"
+    local value="$1"
+    local single_quote="'"
+    local escaped_quote="\\'"
 
-	# FreeRADIUS quoted configuration strings cannot contain literal newlines.
-	if [[ "$value" == *$'\n'* || "$value" == *$'\r'* ]]; then
-		return 1
-	fi
+    # FreeRADIUS quoted configuration strings cannot contain literal newlines.
+    if [[ "$value" == *$'\n'* || "$value" == *$'\r'* ]]; then
+        return 1
+    fi
 
-	value=${value//\\/\\\\}
-	value=${value//\"/\\\"}
-	printf '%s' "$value"
+    value=${value//\\/\\\\}
+    value=${value//"$single_quote"/"$escaped_quote"}
+
+    printf '%s' "$value"
 }
 
 function escape_sed_replacement {
@@ -109,7 +112,14 @@ function sql_config_set {
 	fi
 
 	value=$(escape_sed_replacement "$value")
-	sed -i "s|^#\s*$key = .*|$key = \"$value\"|" "$RADIUS_PATH/mods-available/sql"
+	case "$key" in
+		port)
+			sed -i "s|^#\\s*$key = .*|$key = $value|" "$RADIUS_PATH/mods-available/sql"
+			;;
+		*)
+			sed -i "s|^#\\s*$key = .*|$key = '$value'|" "$RADIUS_PATH/mods-available/sql"
+			;;
+	esac
 }
 
 function configure_sql_tls {

@@ -87,6 +87,8 @@ escape_mysql_sql_string() {
 # Escape a value for a quoted FreeRADIUS configuration string.
 escape_freeradius_string() {
     local value="$1"
+    local single_quote="'"
+    local escaped_quote="\\'"
 
     # FreeRADIUS quoted configuration strings cannot contain literal newlines.
     if [[ "$value" == *$'\n'* || "$value" == *$'\r'* ]]; then
@@ -94,7 +96,8 @@ escape_freeradius_string() {
     fi
 
     value=${value//\\/\\\\}
-    value=${value//\"/\\\"}
+    value=${value//"$single_quote"/"$escaped_quote"}
+
     printf '%s' "$value"
 }
 
@@ -307,7 +310,7 @@ freeradius_setup_sql_mod() {
        ! sed -Ei "s/^[\t\s#]*server\s+=\s+\"localhost\"/\tserver = \"${DB_HOST}\"/g" "${FREERADIUS_MODS_AVAIL_PATH}/sql" >/dev/null 2>&1 || \
        ! sed -Ei "s/^[\t\s#]*port\s+=\s+[0-9]+/\tport = ${DB_PORT}/g" "${FREERADIUS_MODS_AVAIL_PATH}/sql" >/dev/null 2>&1 || \
        ! sed -Ei "s/^[\t\s#]*login\s+=\s+\"radius\"/\tlogin = \"${DB_USER}\"/g" "${FREERADIUS_MODS_AVAIL_PATH}/sql" >/dev/null 2>&1 || \
-       ! sed -Ei "s/^[\t\s#]*password\s+=\s+\"radpass\"/\tpassword = \"${escaped_db_pass}\"/g" "${FREERADIUS_MODS_AVAIL_PATH}/sql" >/dev/null 2>&1 || \
+       ! sed -Ei "s/^[\t\s#]*password\s+=\s+\"radpass\"/\tpassword = '${escaped_db_pass}'/g" "${FREERADIUS_MODS_AVAIL_PATH}/sql" >/dev/null 2>&1 || \
        ! sed -Ei "s/^[\t\s#]*radius_db\s+=\s+\"radius\"/\tradius_db = \"${DB_SCHEMA}\"/g" "${FREERADIUS_MODS_AVAIL_PATH}/sql" >/dev/null 2>&1 || \
        ! sed -Ei 's/^[\t\s#]*read_clients\s+=\s+.*$/\tread_clients = yes/g' "${FREERADIUS_MODS_AVAIL_PATH}/sql" >/dev/null 2>&1 || \
        ! sed -Ei 's/^[\t\s#]*client_table\s+=\s+.*$/\tclient_table = "nas"/g' "${FREERADIUS_MODS_AVAIL_PATH}/sql" >/dev/null 2>&1 || \
@@ -658,38 +661,40 @@ daloradius_setup_required_files() {
         exit 1
     }
 
-    if ! DALORADIUS_DB_PASS="$DB_PASS" php -r '
-        $file = $argv[1];
-        $output = $argv[2];
-        $contents = file_get_contents($file);
+    if ! DALORADIUS_DB_PASS="$DB_PASS" php /dev/stdin "${DALORADIUS_CONF_FILE}" "${config_tmp}" <<'PHP'
+<?php
+$file = $argv[1];
+$output = $argv[2];
+$contents = file_get_contents($file);
 
-        if ($contents === false) {
-            exit(1);
-        }
+if ($contents === false) {
+    exit(1);
+}
 
-        $pattern = '~^[ \t]*\$configValues\[\'CONFIG_DB_PASS\'\][ \t]*=.*;[ \t]*$~m';
-        $count = 0;
+$pattern = '~^[ \t]*\$configValues\[\'CONFIG_DB_PASS\'\][ \t]*=.*;[ \t]*$~m';
+$count = 0;
 
-        $updated = preg_replace_callback(
-            $pattern,
-            function () {
-                return "\$configValues['CONFIG_DB_PASS'] = "
-                    . var_export(getenv("DALORADIUS_DB_PASS"), true) . ";";
-            },
-            $contents,
-            -1,
-            $count
-        );
+$updated = preg_replace_callback(
+    $pattern,
+    function () {
+        return "\$configValues['CONFIG_DB_PASS'] = "
+            . var_export(getenv("DALORADIUS_DB_PASS"), true) . ";";
+    },
+    $contents,
+    -1,
+    $count
+);
 
-        if ($updated === null || $count !== 1) {
-            fwrite(STDERR, "Expected exactly one CONFIG_DB_PASS assignment.\n");
-            exit(1);
-        }
+if ($updated === null || $count !== 1) {
+    fwrite(STDERR, "Expected exactly one CONFIG_DB_PASS assignment.\n");
+    exit(1);
+}
 
-        if (file_put_contents($output, $updated) === false) {
-            exit(1);
-        }
-    ' "${DALORADIUS_CONF_FILE}" "${config_tmp}"; then
+if (file_put_contents($output, $updated) === false) {
+    exit(1);
+}
+PHP
+    then
         rm -f "${config_tmp}"
         print_red "KO"
         print_red "[!] Failed to write database password to PHP configuration. Aborting." >&2
