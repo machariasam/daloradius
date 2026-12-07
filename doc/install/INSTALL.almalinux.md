@@ -12,7 +12,7 @@ Before proceeding with the installation, please ensure the following:
 
 1. You have **root** access to the system.
 2. You have a basic understanding of the Linux command line.
-3. The system has network access to the AlmaLinux, CRB, EPEL, GitHub, and PEAR package repositories.
+3. The system has network access to the AlmaLinux, CRB, EPEL, and GitHub repositories.
 
 It is highly recommended to execute the following commands before installing any component:
 
@@ -173,15 +173,8 @@ Therefore, the presented steps provide a general outline for enabling communicat
 To proceed with the installation of daloRADIUS, install the Apache HTTP Server and the necessary PHP packages:
 
 ```bash
-dnf install -y httpd php php-cli php-pdo php-ldap php-mysqlnd php-mbstring php-gd php-xml php-pear php-process \
+dnf install -y httpd php php-cli php-pdo php-ldap php-mysqlnd php-mbstring php-gd php-xml php-process \
                git tar unzip wget firewalld policycoreutils-python-utils
-```
-
-PEAR Mail and Mail_Mime are still used for notifications and are not always available as AlmaLinux 10 RPM packages. Install those mail packages with `pear`; PEAR DB is not required:
-
-```bash
-pear channel-update pear.php.net
-pear install --alldeps Mail Mail_Mime
 ```
 
 Database access uses native PDO. `php-pdo` and `php-mysqlnd` provide the
@@ -192,9 +185,7 @@ php -r 'exit(class_exists("PDO") && in_array("mysql", PDO::getAvailableDrivers()
 ```
 
 If this exits nonzero, enable/install the PDO MySQL extension for the PHP version
-used by both CLI and Apache. Keep `php-pear`, Mail and Mail_Mime for mail delivery;
-do not install the separate PEAR DB package. `--alldeps` retains the optional
-Net_SMTP transport and its dependencies, which are needed for SMTP delivery.
+used by both CLI and Apache.
 
 After the installation of the required packages, proceed to download daloRADIUS with git. These commands will create a new directory named `daloradius` in `/var/www`:
 
@@ -203,7 +194,7 @@ cd /var/www
 git clone https://github.com/lirantal/daloradius.git
 ```
 
-The Architecture overview section specifies that daloRADIUS shares certain database tables with FreeRADIUS. Therefore, it is essential to load the schemas in the correct order: the FreeRADIUS base schema first, then the daloRADIUS base schema, then every migration in alphabetical order, and finally the performance indexes. This can be accomplished by executing the following commands:
+The Architecture overview section specifies that daloRADIUS shares certain database tables with FreeRADIUS. Therefore, it is essential to load the schemas in the correct order: the FreeRADIUS base schema first, then the daloRADIUS base schema and dictionaries, and finally the performance indexes (the bundled migrations ledger is baselined once `daloradius.conf.php` is configured below). This can be accomplished by executing the following commands:
 
 ```bash
 cd /var/www/daloradius/contrib/db
@@ -211,25 +202,15 @@ cd /var/www/daloradius/contrib/db
 # Set the database password
 export MYSQL_PWD='radpass'
 
-# Load FreeRADIUS base schema
-mariadb -u raduser raddb < fr3-mariadb-freeradius.sql
-
-# Load daloRADIUS base schema
-mariadb -u raduser raddb < mariadb-daloradius.sql
-
-# Load daloRADIUS dictionaries
-mariadb -u raduser raddb < mariadb-daloradius-dictionaries.sql
-
-# Load daloRADIUS migration schemas
-for f in $(ls -1 migrations/*.sql); do
-    mariadb -u raduser raddb < "$f"
-done
-
-# Load daloRADIUS performance indexes
+# Load base schemas, dictionaries and performance indexes (stop on any error)
+mariadb -u raduser raddb < fr3-mariadb-freeradius.sql && \
+mariadb -u raduser raddb < mariadb-daloradius.sql && \
+mariadb -u raduser raddb < mariadb-daloradius-dictionaries.sql && \
 mariadb -u raduser raddb < update-performance-indexes.sql
 
 # Clean up
 unset MYSQL_PWD
+```
 
 Afterwards, it is necessary to create the log directories for `daloradius/operators` and `daloradius/users`:
 
@@ -331,6 +312,12 @@ cd /var/www/daloradius/
 mkdir -p var/{log,backup}
 chown -R apache:apache var /var/log/httpd/daloradius
 chmod -R 775 var
+```
+
+Finally, record the bundled migrations in the migration ledger for this freshly initialized schema (so future upgrades using `migrate-db.php --apply` only execute new migrations):
+
+```bash
+runuser -u apache -- php /var/www/daloradius/contrib/scripts/maintenance/migrate-db.php --baseline-fresh
 ```
 
 # SELinux and firewalld

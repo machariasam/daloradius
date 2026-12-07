@@ -4,7 +4,7 @@
 
 **daloRADIUS** is an advanced RADIUS web management application for managing hotspots and general-purpose ISP deployments. It features user management, graphical reporting, accounting, a billing engine, and integrates with [OpenStreetMap](https://www.openstreetmap.org/copyright) for geolocation. The system is based on [FreeRADIUS](https://freeradius.org/) with which it shares access to the backend database.
 
-**daloRADIUS** is written using [PHP](https://www.php.net/) and uses native [PDO](https://www.php.net/manual/en/book.pdo.php) for database access. The installation paths target **MariaDB with the PDO MySQL driver (`pdo_mysql`)**; existing `mysql` and `mysqli` configuration values both select that PDO driver. PEAR DB is no longer required. **Other database engines have not been validated end-to-end and are not recommended.** PEAR Mail and Mail_Mime remain separate dependencies for notification delivery.
+**daloRADIUS** is written using [PHP](https://www.php.net/) and uses native [PDO](https://www.php.net/manual/en/book.pdo.php) for database access. The installation paths target **MariaDB with the PDO MySQL driver (`pdo_mysql`)**; existing `mysql` and `mysqli` configuration values both select that PDO driver. **Other database engines have not been validated end-to-end and are not recommended.**
 
 ## Installation
 ### quick installation
@@ -182,6 +182,17 @@ daloRADIUS supports Operators for complete management of the entire platform. Di
 - **Two-Factor Authentication**: Operators can enable TOTP-based MFA for their own account. Administrators can reset an operator's MFA from the UI or from the server command line; see [Operator two-factor authentication recovery](doc/setup/operator-mfa.md).
 
 ### Database migrations
+
+For releases containing the tracked migration runner, start with the
+[upgrade guide](doc/setup/upgrade.md). It explains the recommended Debian,
+manual-install and Docker paths, including administrator-managed backups,
+maintenance and recovery. The upgrader does not create backups automatically.
+
+#### Legacy/manual procedure
+
+The guidance below and the linked wiki guide remain available for older
+releases. When upgrading to a release containing the runner, prefer the
+[new method](doc/setup/upgrade.md) rather than mixing the two procedures.
 
 For new installations, use the schemas found in `contrib/db/mariadb-daloradius*.sql`. If you're upgrading an existing daloRADIUS setup, review `contrib/db/migrations/` and apply the relevant SQL migrations before using any newly introduced features. See the [upgrade notes](../../wiki/daloRADIUS-upgrade-notes-(Debian)) in the wiki for details.
 

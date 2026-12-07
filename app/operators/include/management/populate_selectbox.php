@@ -139,15 +139,6 @@ function get_groups() {
 }
 
 
-function list_from_db($sql) {
-    $result = array();
-    foreach (dalo_selectbox_rows($sql) as $row) {
-        $result[] = $row[0];
-    }
-    return $result;
-}
-
-
 function get_payment_types() {
     $rows = dalo_selectbox_rows(function (PDO $pdo, $config) {
         $sql = sprintf("SELECT DISTINCT(value) FROM %s ORDER BY value ASC", dalo_selectbox_table($pdo, $config, 'CONFIG_DB_TBL_DALOPAYMENTTYPES'));
@@ -189,6 +180,18 @@ function get_users($TBL_KEY='CONFIG_DB_TBL_RADCHECK') {
         return $sql;
     });
     return array_map(function ($row) { return $row[0]; }, $rows);
+}
+
+function has_users($TBL_KEY='CONFIG_DB_TBL_RADCHECK') {
+    $rows = dalo_selectbox_rows(function (PDO $pdo, $config) use ($TBL_KEY) {
+        if (!in_array($TBL_KEY, array('CONFIG_DB_TBL_RADCHECK', 'CONFIG_DB_TBL_RADACCT',
+                                    'CONFIG_DB_TBL_DALOUSERINFO', 'CONFIG_DB_TBL_DALOUSERBILLINFO'), true)) {
+            throw new InvalidArgumentException('Invalid username selector');
+        }
+
+        return sprintf("SELECT 1 FROM %s LIMIT 1", dalo_selectbox_table($pdo, $config, $TBL_KEY));
+    });
+    return count($rows) > 0;
 }
 
 
@@ -327,101 +330,4 @@ function get_batch_names() {
 // common/includes/validation.php), narrowed down through
 // dalo_filter_password_types(). Keeping a second list around only invited the
 // two to drift apart, so it was dropped.
-
-
-
-/*
- * drawTables()
- *
- * an aid function to return the possible options for tables (check or reply)
- */
-function drawTables() {
-
-    echo "
-        <option value='check'>check</option>
-        <option value='reply'>reply</option>
-    ";
-}
-
-
-
-
-
-
-/*
- * drawOptions()
- *
- * an aid function to return the possible options for op (operator) values
- * for attributes
- */
-function drawOptions() {
-
-    echo "
-                <option value='='>=</option>
-                <option value=':='>:=</option>
-                <option value='=='>==</option>
-                <option value='+='>+=</option>
-                <option value='!='>!=</option>
-                <option value='>'>></option>
-                <option value='>='>>=</option>
-                <option value='<'><</option>
-                <option value='<='><=</option>
-                <option value='=~'>=~</option>
-                <option value='!~'>!~</option>
-                <option value='=*'>=*</option>
-                <option value='!*'>!*</option>
-
-        ";
-}
-
-
-
-
-
-/*
- * drawTypes()
- *
- * an aid function to return the possible attribute types for
- * a given attribute
- */
-function drawTypes() {
-
-    echo "
-                <option value='string'>string</option>
-                <option value='integer'>integer</option>
-                <option value='ipaddr'>ipaddr</option>
-                <option value='date'>date</option>
-                <option value='octets'>octets</option>
-                <option value='ipv6addr'>ipv6addr</option>
-                <option value='ifid'>ifid</option>
-                <option value='abinary'>abinary</option>
-        ";
-}
-
-
-/*
- * drawRecommendedHelpers()
- *
- * an aid function to return the possible helper functions for
- * different attributes
- */
-function drawRecommendedHelper() {
-
-    echo "
-                <option value='date'>date</option>
-                <option value='datetime'>datetime</option>
-                <option value='authtype'>authtype</option>
-                <option value='framedprotocol'>framedprotocol</option>
-                <option value='servicetype'>servicetype</option>
-                <option value='kbitspersecond'>kbitspersecond</option>
-                <option value='bitspersecond'>bitspersecond</option>
-                <option value='volumebytes'>volumebytes</option>
-                <option value='mikrotikRateLimit'>mikrotikRateLimit</option>
-        ";
-}
-
-
-
-
-
 ?>

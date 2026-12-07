@@ -30,7 +30,6 @@
     include_once("lang/main.php");
     include_once("../common/includes/validation.php");
     include("../common/includes/layout.php");
-    include("include/management/functions.php");
     require_once("library/invoice_edit.php");
     
     // init logging variables
@@ -221,7 +220,7 @@
                 $invoice_notes, $contactperson, $username, $city, $state, $type, $status,
                 $totalpayed, $totalbilled
             ) = $row;
-        // The shared sidebar's strict selection contract historically receives PEAR strings.
+        // The shared sidebar's strict selection contract expects string values.
         $user_id=(string)$user_id; $invoice_status_id=(string)$invoice_status_id; $invoice_type_id=(string)$invoice_type_id;
         
         // select for active plans

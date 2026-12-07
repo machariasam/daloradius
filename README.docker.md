@@ -8,20 +8,11 @@ The Compose setup in `docker-compose.yml` starts a complete local daloRADIUS sta
 
 The primary `Dockerfile` also supports a web-only container connected to MariaDB and FreeRADIUS services managed outside this repository.
 
-## PHP database and mail dependencies
+## PHP database dependencies
 
 The web image uses native PDO with `pdo_mysql` (provided by `php-mysql`) for
-MariaDB. The build checks that the driver is available and does not install PEAR DB
-(`php-db`). The legacy configuration labels `mysql` and `mysqli` both select PDO
-MySQL; they do not select a PEAR connection.
-
-PEAR Mail, Mail_Mime and the Net_SMTP transport remain installed for notification delivery. Removing the
-PEAR DB requirement is **not** removal of all PEAR packages.
-
-For an existing deployment, rebuild the web image from this source revision; a
-source-only update does not uninstall packages from an older image. Do not remove
-volumes or database files. A rollback to older PEAR-based application code requires
-its matching older image/dependencies, not just a source checkout.
+MariaDB, and the build checks that the driver is available. Both `mysql` and
+`mysqli` configuration values select PDO MySQL.
 
 ## Full Compose stack
 
@@ -96,6 +87,20 @@ provisioning, and rollout guidance, is documented in
 [`doc/setup/operator-ldap.md`](doc/setup/operator-ldap.md#docker-compose).
 
 ## Database migrations for upgrades
+
+For current releases, use the [upgrade guide](doc/setup/upgrade.md). It covers
+the Debian upgrade helper, manual installations and Docker Compose, with a
+shared migration history. Backups and recovery remain the administrator's
+responsibility; the upgrade tools do not create backups automatically.
+
+### Legacy/manual SQL migrations
+
+The instructions below are retained for older releases without the tracked
+migration runner. For a release containing the runner, follow the
+[new upgrade method](doc/setup/upgrade.md#docker-compose-installations) instead
+of mixing direct SQL imports and the tracked procedure in the same upgrade.
+Schedule a maintenance window, stop application writers and verify a backup
+before applying legacy SQL.
 
 Fresh Docker deployments initialize the database from the bundled schema. When upgrading an existing Docker deployment, check `contrib/db/migrations/` in the updated source tree and apply the relevant SQL migrations before using newly added features.
 

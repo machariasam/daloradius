@@ -1,10 +1,10 @@
-This guide will walk you through the process of deploying a **basic open-source AAA infrastructure** on a dedicated instance of [Debian](https://www.debian.org/download). The configurations that have been tested are provided separately for Debian 11, Debian 12, and Debian 13, as outlined in the table below:
-Package\OS|Debian 11|Debian 12|Debian 13|
---|--|--|--|
-[MariaDB](https://mariadb.org/download/)|10.5|10.11|11.8
-[FreeRADIUS](https://freeradius.org/releases/)|3.0.x|3.2.x|3.2.x
-[Apache 2](https://httpd.apache.org/download.cgi)|2.4.x|2.4.x|2.4.x
-[PHP](https://www.php.net/downloads.php)|7.4.x|8.2.x|8.4.x
+This guide will walk you through the process of deploying a **basic open-source AAA infrastructure** on a dedicated instance of [Debian](https://www.debian.org/download). The configurations that have been tested are provided separately for Debian 12 and Debian 13, as outlined in the table below:
+Package\OS|Debian 12|Debian 13|
+--|--|--|
+[MariaDB](https://mariadb.org/download/)|10.11|11.8
+[FreeRADIUS](https://freeradius.org/releases/)|3.2.x|3.2.x
+[Apache 2](https://httpd.apache.org/download.cgi)|2.4.x|2.4.x
+[PHP](https://www.php.net/downloads.php)|8.2.x|8.4.x
 
 # Prerequisites
 Before proceeding with the installation, please ensure the following:
@@ -210,16 +210,13 @@ To proceed with the installation of daloRADIUS, execute the following command wh
 ```bash
 apt --no-install-recommends install apache2 php php-cli libapache2-mod-php \
                                     php-mysql php-mbstring php-common php-curl \
-                                    php-gd php-ldap php-mail php-mail-mime php-net-smtp \
+                                    php-gd php-ldap php-xml \
                                     mariadb-client freeradius-utils rsyslog
 ```
 
-Database access uses native PDO, not PEAR DB. `php-mysql` supplies the
-`pdo_mysql` driver used for MariaDB; `php-cli` supports the maintenance scripts
-and the following verification. PEAR Mail and Mail_Mime remain required for
-notification delivery and are independent of database access. `php-net-smtp` is
-installed explicitly because `--no-install-recommends` otherwise omits the SMTP
-transport recommended by `php-mail`.
+Database access uses native PDO. `php-mysql` supplies the `pdo_mysql` driver
+used for MariaDB; `php-cli` supports the maintenance scripts and the following
+verification.
 
 Verify the driver before continuing:
 
@@ -363,29 +360,19 @@ chown -R www-data:www-data var
 chmod -R 775 var
 ```
 
-The Architecture overview section specifies that daloRADIUS shares certain database tables with FreeRADIUS. Therefore, it is essential to load the schemas in the correct order: the FreeRADIUS base schema first, then the daloRADIUS base schema, then every migration (in alphabetical order, since they are named `year-month-...`), and finally the performance indexes. This can be accomplished by executing the following commands:
+The Architecture overview section specifies that daloRADIUS shares certain database tables with FreeRADIUS. Therefore, it is essential to load the schemas in the correct order: the FreeRADIUS base schema first, then the daloRADIUS base schema and dictionaries, then the performance indexes, and finally record the bundled migrations in the migration ledger. This can be accomplished by executing the following commands:
 ```bash
 cd /var/www/daloradius/contrib/db
 
 # Set the database password
 export MYSQL_PWD='radpass'
 
-# Load FreeRADIUS base schema
-mariadb -u raduser raddb < fr3-mariadb-freeradius.sql
-
-# Load daloRADIUS base schema
-mariadb -u raduser raddb < mariadb-daloradius.sql
-
-# Load daloRADIUS dictionaries
-mariadb -u raduser raddb < mariadb-daloradius-dictionaries.sql
-
-# Load daloRADIUS migration schemas
-for f in $(ls -1 migrations/*.sql); do
-    mariadb -u raduser raddb < "$f"
-done
-
-# Load daloRADIUS performance indexes
-mariadb -u raduser raddb < update-performance-indexes.sql
+# Load base schemas, dictionaries and performance indexes (stop on any error before baselining)
+mariadb -u raduser raddb < fr3-mariadb-freeradius.sql && \
+mariadb -u raduser raddb < mariadb-daloradius.sql && \
+mariadb -u raduser raddb < mariadb-daloradius-dictionaries.sql && \
+mariadb -u raduser raddb < update-performance-indexes.sql && \
+runuser -u www-data -- php /var/www/daloradius/contrib/scripts/maintenance/migrate-db.php --baseline-fresh
 
 # Clean up
 unset MYSQL_PWD

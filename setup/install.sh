@@ -507,7 +507,7 @@ freeradius_enable_restart() {
 daloradius_install_dep() {
     echo -n "[+] Installing daloRADIUS dependencies... "
     apt --no-install-recommends install apache2 php php-cli libapache2-mod-php php-mysql php-mbstring php-common php-curl \
-                                        php-gd php-ldap php-mail php-mail-mime php-net-smtp freeradius-utils git rsyslog -y >/dev/null 2>&1 &
+                                        php-gd php-ldap php-xml freeradius-utils git rsyslog -y >/dev/null 2>&1 &
     print_spinner $!
     wait $!
     if [ $? -ne 0 ]; then
@@ -813,19 +813,18 @@ daloradius_load_sql_schema() {
         exit 1
     fi
 
-    for f in "${DB_DIR}"/migrations/*.sql; do
-        [ -e "$f" ] || continue
-
-        if ! mariadb --defaults-extra-file="${MARIADB_CLIENT_FILENAME}" < "$f" >/dev/null 2>&1; then
-            print_red "KO"
-            print_red "[!] Failed to load daloRADIUS migration schema ${f} into MariaDB. Aborting." >&2
-            exit 1
-        fi
-    done
-
     if ! mariadb --defaults-extra-file="${MARIADB_CLIENT_FILENAME}" < "${DB_DIR}/update-performance-indexes.sql" >/dev/null 2>&1; then
         print_red "KO"
         print_red "[!] Failed to load daloRADIUS performance indexes into MariaDB. Aborting." >&2
+        exit 1
+    fi
+
+    local migrate_output
+    if ! migrate_output=$(runuser -u www-data -- php "${DALORADIUS_ROOT_DIR}/contrib/scripts/maintenance/migrate-db.php" \
+        --config="${DALORADIUS_CONF_FILE}" --baseline-fresh 2>&1); then
+        print_red "KO"
+        print_red "[!] Failed to baseline daloRADIUS schema migrations. Aborting." >&2
+        printf '%s\n' "${migrate_output}" >&2
         exit 1
     fi
 
